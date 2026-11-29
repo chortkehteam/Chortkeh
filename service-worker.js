@@ -1,4 +1,6 @@
-const CACHE_NAME = 'chortkeh-shell-v1.9.11';
+/* Chortkeh PWA Service Worker */
+const CACHE_NAME = 'chortkeh-shell-v1.9.44';
+
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,33 +9,108 @@ const CORE_ASSETS = [
   './icon-512.png',
   './apple-touch-icon.png'
 ];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting()));
+
+// نصب نسخه جدید
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+
+    try {
+      await cache.addAll(CORE_ASSETS);
+    } catch (error) {
+      console.warn('Some cache assets could not be loaded:', error);
+    }
+
+    await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('chortkeh-shell-') && key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
-  );
+
+// فعال‌سازی و حذف کش‌های قدیمی
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+
+    await Promise.all(
+      keys.map((key) => {
+        if (
+          key.startsWith('chortkeh-shell-') &&
+          key !== CACHE_NAME
+        ) {
+          return caches.delete(key);
+        }
+      })
+    );
+
+    await self.clients.claim();
+  })());
 });
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+
+// مدیریت درخواست‌ها
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+
   if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
-      return response;
-    }).catch(() => caches.match('./index.html')));
+
+  // صفحات اصلی: ابتدا دریافت نسخه جدید از اینترنت
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request, {
+          cache: 'no-store'
+        });
+
+        if (response && response.ok) {
+          const cache = await caches.open(CACHE_NAME);
+
+          await cache.put(
+            './index.html',
+            response.clone()
+          );
+        }
+
+        return response;
+
+      } catch (error) {
+        const cached = await caches.match('./index.html');
+
+        if (cached) return cached;
+
+        return new Response(
+          'چرتکه در حالت آفلاین در دسترس نیست. اتصال اینترنت را بررسی کنید.',
+          {
+            status: 503,
+            headers: {
+              'Content-Type': 'text/plain; charset=utf-8'
+            }
+          }
+        );
+      }
+    })());
+
     return;
   }
-  event.respondWith(caches.match(req).then(cached => cached || fetch(req).then(response => {
-    if (response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(req, copy));
+
+  // فایل‌های ثابت: ابتدا کش، سپس اینترنت
+  event.respondWith((async () => {
+    const cached = await caches.match(request);
+
+    if (cached) return cached;
+
+    const response = await fetch(request);
+
+    if (response && response.ok) {
+      const cache = await caches.open(CACHE_NAME);
+
+      await cache.put(
+        request,
+        response.clone()
+      );
     }
+
     return response;
-  })));
+  })());
 });
