@@ -1115,4 +1115,19 @@ initCloud();
  }
 })();
 </script>
+
+<!-- Receipt reader integration: intentionally dormant; do not activate without explicit approval. -->
+<script>
+(function () {
+  'use strict';
+  const CHORTEKH_RECEIPT_READER_ENABLED = false;
+  if (!CHORTEKH_RECEIPT_READER_ENABLED) return;
+  window.CHORTEKH_RECEIPT_READER_ENABLED = true;
+  const script = document.createElement('script');
+  script.src = './chortkeh-receipt-bridge.js';
+  script.async = true;
+  document.head.appendChild(script);
+})();
+</script>
+
 </body></html>
