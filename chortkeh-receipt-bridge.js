@@ -57,7 +57,13 @@
 
     setValue("title", data.title || "");
     setValue("quantity", data.quantity == null ? "1" : data.quantity);
-    setValue("unit", data.unit || "");
+    // Reuse Chortkeh's existing custom-unit handling instead of assigning
+    // directly to the select (which would silently reject unknown units).
+    if (typeof window.setExpenseUnit === "function") {
+      window.setExpenseUnit(data.unit || "");
+    } else {
+      setValue("unit", data.unit || "");
+    }
     setValue("amount", data.amount == null ? "" : data.amount);
     setValue("description", data.description || "");
 
