@@ -1123,10 +1123,16 @@ initCloud();
   const CHORTEKH_RECEIPT_READER_ENABLED = false;
   if (!CHORTEKH_RECEIPT_READER_ENABLED) return;
   window.CHORTEKH_RECEIPT_READER_ENABLED = true;
-  const script = document.createElement('script');
-  script.src = './chortkeh-receipt-bridge.js';
-  script.async = true;
-  document.head.appendChild(script);
+  function load(src, next) {
+    const script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = next || function () {};
+    document.head.appendChild(script);
+  }
+  load('./chortkeh-receipt-bridge.js', function () {
+    load('./chortkeh-receipt-speech.js');
+  });
 })();
 </script>
 
